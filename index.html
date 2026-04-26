@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VENOM LOJA - OFICIAL</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #00ff41; --bg: #0a0a0a; --card: #161616; --text: #ffffff; }
+        * { box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 15px; padding-bottom: 140px; overflow-x: hidden; }
+        .container { max-width: 500px; margin: auto; }
+        header { text-align: center; padding: 15px 0; border-bottom: 2px solid var(--primary); margin-bottom: 20px; position: relative; }
+        .btn-admin { position: absolute; left: 0; top: 20px; background: transparent; border: none; color: #222; font-size: 20px; cursor: pointer; }
+        .produto { background: var(--card); display: flex; justify-content: space-between; align-items: center; padding: 12px; border-radius: 12px; margin-bottom: 10px; border: 1px solid #222; }
+        .estoque-tag { font-size: 10px; background: #333; padding: 2px 6px; border-radius: 4px; margin-top: 5px; display: inline-block; }
+        .esgotado { opacity: 0.4; filter: grayscale(1); }
+        .controles { display: flex; align-items: center; background: #000; border-radius: 8px; padding: 2px; }
+        .btn-qty { background: transparent; color: var(--primary); border: none; width: 35px; height: 35px; font-size: 20px; cursor: pointer; }
+        .qty-num { width: 30px; text-align: center; font-weight: bold; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 1000; justify-content: center; align-items: center; padding: 20px; }
+        .modal-content { background: var(--card); width: 100%; max-width: 400px; padding: 25px; border-radius: 20px; border: 1px solid var(--primary); }
+        .footer-cart { position: fixed; bottom: 0; left: 0; right: 0; background: #111; padding: 15px; border-top: 2px solid var(--primary); z-index: 900; }
+        .btn-finalizar { width: 100%; background: var(--primary); color: black; border: none; padding: 15px; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        input { width: 100%; padding: 10px; margin-top: 5px; border-radius: 8px; border: 1px solid #333; background: #222; color: white; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <button class="btn-admin" onclick="acessarAdmin()"></button>
+        <h1>VENOM LOJA </h1>
+    </header>
+    <div id="lista-produtos"></div>
+</div>
+
+<div id="modal-admin" class="modal">
+    <div class="modal-content">
+        <h3 style="color: var(--primary); margin-top:0;">Estoque Admin</h3>
+        <div id="admin-lista" style="max-height: 300px; overflow-y: auto; margin-bottom: 15px;"></div>
+        <button class="btn-finalizar" onclick="fecharAdmin()">SALVAR ESTOQUE</button>
+    </div>
+</div>
+
+<div id="modal-pix" class="modal">
+    <div class="modal-content">
+        <h3 style="color: var(--primary); margin: 0;">PAGAMENTO PIX</h3>
+        <input type="text" id="cliente-nome" placeholder="Seu Nome Completo">
+        <input type="text" id="cliente-whats" placeholder="Seu Whatsapp (DDD)">
+        
+        <div style="background:#000; padding:15px; border-radius:10px; border:1px dashed var(--primary); margin:15px 0; text-align:center;">
+            <span style="font-size:11px; opacity:0.7">Chave Pix (Copia e Cola):</span><br>
+            <b id="chave-exibida" style="color:var(--primary); font-size:14px; word-break: break-all;"></b><br>
+            <button onclick="copiarPix()" style="background:#333; border:none; color:white; padding:5px 10px; border-radius:5px; margin-top:8px; font-size:11px; cursor:pointer;">Copiar Chave</button>
+        </div>
+        
+        <p style="text-align:center; font-weight:bold; font-size:18px;">Total: R$ <span id="total-confirmar">0,00</span></p>
+        <button class="btn-finalizar" style="background:#25D366; color:white;" onclick="finalizarParaWhats()"> J  PAGUEI, ENVIAR PEDIDO</button>
+        <button onclick="document.getElementById('modal-pix').style.display='none'" style="background:transparent; color: #ff4444; border:none; margin-top:10px; width:100%;">Cancelar</button>
+    </div>
+</div>
+
+<div class="footer-cart">
+    <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-weight:bold;">
+        <span>Total: R$ <span id="total-val">0,00</span></span>
+    </div>
+    <button class="btn-finalizar" onclick="abrirPagamento()">FINALIZAR PEDIDO</button>
+</div>
+
+<script>
+    const SEU_WHATSAPP = "5582996155634";
+    const SENHA_ADMIN = "1234";
+    const MINHA_CHAVE_PIX = "00020126580014BR.GOV.BCB.PIX013626d70c21-1596-4f7f-bdfa-a88857779b3d5204000053039865802BR5925Ana Rita de Cassia Santos6009SAO PAULO62140510ZcOPQwluML6304DE2A";
+
+    const produtosBase = [
+        { id: 1, n: "SPOTIFY PREMIUM", p: 6.00 },
+        { id: 2, n: "CANVA PRO", p: 1.50 },
+        { id: 3, n: "AMAZON PRIME (TELA)", p: 1.50 },
+        { id: 4, n: "HBOMAX", p: 3.00 },
+        { id: 5, n: "GLOBOPLAY", p: 3.00 },
+        { id: 6, n: "GEMINI PRO", p: 3.00 },
+        { id: 7, n: "NETFLIX (ATIVA  O TV)", p: 3.00 },
+        { id: 8, n: "YOUCINE", p: 1.30 },
+        { id: 9, n: "YOUTUBE PREMIUM", p: 1.50 },
+        { id: 10, n: "UNITV", p: 1.30 },
+        { id: 11, n: "CRUNCHYROLL", p: 1.30 },
+        { id: 12, n: "DEEZER PREMIUM", p: 1.50 },
+        { id: 13, n: "CHATGPT PLUS", p: 3.00 }
+    ];
+
+    let estoque = JSON.parse(localStorage.getItem('estoque_venom')) || { 1:10, 2:10, 3:10, 4:10, 5:10, 6:10, 7:10, 8:10, 9:10, 10:10, 11:10, 12:10, 13:10 };
+    let carrinho = {};
+
+    function render() {
+        const lista = document.getElementById('lista-produtos');
+        lista.innerHTML = '';
+        produtosBase.forEach(p => {
+            const qtdCart = carrinho[p.id] ? carrinho[p.id].qtd : 0;
+            const esgotado = (estoque[p.id] || 0) <= 0;
+            lista.innerHTML += `
+                <div class="produto ${esgotado ? 'esgotado' : ''}">
+                    <div class="info-prod">
+                        <b style="font-size:14px">${p.n}</b><br>
+                        <span style="color:var(--primary); font-weight:bold">R$ ${p.p.toFixed(2).replace('.',',')}</span><br>
+                        <span class="estoque-tag">${esgotado ? 'ESGOTADO' : 'Estoque: ' + estoque[p.id]}</span>
+                    </div>
+                    <div class="controles" style="${esgotado ? 'display:none' : ''}">
+                        <button class="btn-qty" onclick="alterar(${p.id}, -1)">-</button>
+                        <div class="qty-num">${qtdCart}</div>
+                        <button class="btn-qty" onclick="alterar(${p.id}, 1)">+</button>
+                    </div>
+                </div>`;
+        });
+        atualizarTotal();
+    }
+
+    function alterar(id, delta) {
+        const qtdCart = carrinho[id] ? carrinho[id].qtd : 0;
+        if (delta > 0 && qtdCart >= estoque[id]) return alert("Fim do estoque dispon vel!");
+        if (!carrinho[id] && delta > 0) carrinho[id] = { ...produtosBase.find(x => x.id === id), qtd: 0 };
+        if (carrinho[id]) {
+            carrinho[id].qtd += delta;
+            if (carrinho[id].qtd <= 0) delete carrinho[id];
+        }
+        render();
+    }
+
+    function atualizarTotal() {
+        let t = 0;
+        for (let k in carrinho) t += carrinho[k].p * carrinho[k].qtd;
+        document.getElementById('total-val').innerText = t.toFixed(2).replace('.',',');
+    }
+
+    function abrirPagamento() {
+        if (Object.keys(carrinho).length === 0) return alert("Seu carrinho est  vazio!");
+        document.getElementById('chave-exibida').innerText = MINHA_CHAVE_PIX;
+        document.getElementById('total-confirmar').innerText = document.getElementById('total-val').innerText;
+        document.getElementById('modal-pix').style.display = 'flex';
+    }
+
+    function copiarPix() {
+        navigator.clipboard.writeText(MINHA_CHAVE_PIX);
+        alert("Chave Pix copiada!");
+    }
+
+    function finalizarParaWhats() {
+        let subtotal = 0;
+        let itensMsg = "";
+        
+        for (let k in carrinho) {
+            let item = carrinho[k];
+            subtotal += item.p * item.qtd;
+            // Ajuste do s mbolo e formato conforme pedido
+            itensMsg += ` ${item.qtd}x ${item.n}%0A`;
+            estoque[k] -= item.qtd;
+        }
+
+        localStorage.setItem('estoque_venom', JSON.stringify(estoque));
+
+        // Formato exato solicitado: T tulo, Itens, Valor Pago e Nota de anexo
+        const msg = `*COMPROVANTE DE PAGAMENTO*%0A%0A${itensMsg}%0A*Valor Pago: R$ ${subtotal.toFixed(2).replace('.',',')}*%0A%0A_Estou enviando o comprovante em anexo..._`;
+
+        window.open(`https://wa.me/${SEU_WHATSAPP}?text=${msg}`, '_blank');
+        carrinho = {}; 
+        render();
+        document.getElementById('modal-pix').style.display = 'none';
+    }
+
+    function acessarAdmin() {
+        if (prompt("Digite a Senha Mestra:") === SENHA_ADMIN) {
+            const adminLista = document.getElementById('admin-lista');
+            adminLista.innerHTML = '';
+            produtosBase.forEach(p => {
+                adminLista.innerHTML += `<div style="display:flex; justify-content:space-between; margin-bottom:10px; background:#000; padding:10px; border-radius:8px;">
+                    <span style="font-size:12px">${p.n}</span>
+                    <input type="number" id="adm-${p.id}" value="${estoque[p.id]}" style="width:70px; margin:0; padding:5px;">
+                </div>`;
+            });
+            document.getElementById('modal-admin').style.display = 'flex';
+        } else { alert("Senha incorreta!"); }
+    }
+
+    function fecharAdmin() {
+        produtosBase.forEach(p => { 
+            estoque[p.id] = parseInt(document.getElementById('adm-'+p.id).value) || 0; 
+        });
+        localStorage.setItem('estoque_venom', JSON.stringify(estoque));
+        document.getElementById('modal-admin').style.display = 'none';
+        render();
+    }
+
+    render();
+</script>
+</body>
+</html>
